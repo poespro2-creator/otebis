@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OteBis | İstanbul & Kocaeli Akıllı Ulaşım Asistanı</title>
+  <meta name="description" content="İstanbul ve Kocaeli şehirlerindeki otobüs hatlarını, duraklarını ve canlı varış sürelerini takip edin. Rota planlayın ve ulaşım kartınızı yönetin." />
+  <meta name="keywords" content="otobüs takip, istanbul ulaşım, kocaeli ulaşım, e-komobil, iett, akıllı durak, rota planlayıcı" />
+  <meta property="og:title" content="OteBis | Akıllı Ulaşım Asistanı" />
+  <meta property="og:description" content="Şehrinizdeki ulaşımı cebinizden yönetin. Canlı takip ve kolay bakiye yükleme." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Leaflet Map library -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+
+<!-- ─── SPLASH SCREEN ────────────────────────────────────────── -->
+<div id="splash" class="splash">
+  <div class="splash-logo">
+    <div class="splash-icon">🚌</div>
+    <h1 class="splash-title">OteBis</h1>
+    <p class="splash-sub">Akıllı Otobüs Takip</p>
+  </div>
+  <div class="splash-loader">
+    <div class="loader-bar"></div>
+  </div>
+</div>
+
+<!-- ─── MAIN APP ──────────────────────────────────────────────── -->
+<div id="app" class="app hidden">
+
+  <!-- TOP BAR -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <button class="btn-icon" id="btn-back" onclick="goBack()" style="display:none">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="topbar-brand" id="topbar-brand">
+        <span class="brand-icon">🚌</span>
+        <span class="brand-name">OteBis</span>
+      </div>
+    </div>
+    <div class="topbar-center" id="topbar-title"></div>
+    <div class="topbar-right">
+      <button class="btn-icon" id="btn-sim-time" onclick="openTimeSimModal()" title="Zamanı Ayarla" style="width:auto; padding:0 10px; border-radius:12px; font-weight:700; color:var(--teal); font-size:13px; display:flex; align-items:center; gap:4px; font-family:var(--font); border-color:var(--border);">🕒 <span id="sim-time-display">--:--</span></button>
+      <button class="btn-icon" id="btn-theme" onclick="toggleTheme()" title="Tema Değiştir" style="font-size:18px;line-height:1">☀️</button>
+      <button class="btn-icon" id="btn-notif" onclick="showNotif()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="notif-badge" id="notif-badge">2</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── PAGE: ŞEHİR SEÇ ── -->
+  <div id="page-cities" class="page active">
+    <div class="page-scroll">
+      <div class="hero">
+        <div class="hero-greeting" id="hero-greeting">Merhaba 👋</div>
+        <h2 class="hero-title">Hangi şehirdeki otobüsleri takip etmek istersiniz?</h2>
+        <div class="search-bar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="city-search" placeholder="Şehir ara..." oninput="filterCities(this.value)" />
+        </div>
+      </div>
+
+      <section class="section">
+        <div class="section-header">
+          <span class="section-label">Popüler Şehirler</span>
+        </div>
+        <div class="city-grid" id="city-grid"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span class="section-label">Tüm Şehirler</span>
+        </div>
+        <div class="city-list" id="city-list"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── PAGE: DASHBOARD ── -->
+  <div id="page-dashboard" class="page">
+    <div class="page-scroll">
+      <!-- City Banner -->
+      <div class="city-banner" id="city-banner">
+        <div class="city-banner-content">
+          <div class="city-banner-emoji" id="city-banner-emoji"></div>
+          <div>
+            <div class="city-banner-name" id="city-banner-name"></div>
+            <div class="city-banner-meta" id="city-banner-meta"></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:1">
+          <div class="traffic-badge" id="traffic-badge"></div>
+          <button class="btn-change-city" onclick="changeCity()">🔄 Şehri Değiştir</button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div class="quick-stats" id="quick-stats"></div>
+
+      <!-- Favorite Stops Widget -->
+      <section class="section" id="favorite-stops-widget" style="display:none; padding-bottom: 0;">
+      </section>
+
+      <!-- Live Arrivals -->
+      <section class="section">
+        <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
+            <span class="section-label">⚡ Canlı Geliş Süreleri</span>
+            <button class="btn-text" onclick="showPage('page-routes')">Tümü →</button>
+          </div>
+          <div class="dashboard-stop-selector-wrap" style="width: 100%; display: flex; flex-direction: column; gap: 4px;">
+            <label style="font-size: 10px; font-weight: 800; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px;">Bulunduğunuz Durak (Konum Seçin)</label>
+            <input type="text" id="dashboard-stop-select" list="dashboard-stop-list" oninput="changeDashboardStop(this.value)" placeholder="Durak adı yazın veya seçin..." 
+                   style="width: 100%; background: var(--surface); border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: var(--font); font-size: 13px; font-weight: 700; outline: none; transition: 0.2s;">
+            <datalist id="dashboard-stop-list">
+              <!-- Will be populated dynamically -->
+            </datalist>
+          </div>
+        </div>
+        <div class="arrivals-list" id="arrivals-list"></div>
+      </section>
+
+      <!-- My Card -->
+      <section class="section">
+        <div class="section-header">
+          <span class="section-label">💳 Otobüs Kartım</span>
+          <button class="btn-text" onclick="showPage('page-card')">Yönet →</button>
+        </div>
+        <div class="card-mini" id="card-mini" onclick="showPage('page-card')" style="display: flex; flex-direction: column; gap: 12px; position: relative;">
+          <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+            <span id="mini-card-label" style="font-size: 12px; font-weight: 700; color: #fff;">İstanbulkart</span>
+            <span id="mini-card-type-badge" style="font-size: 9px; font-weight: 800; background: var(--teal-dim); color: var(--teal); padding: 2px 8px; border-radius: 99px; text-transform: uppercase;">TAM</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <div class="card-mini-left" style="display:flex; gap:24px;">
+              <div>
+                <div class="card-mini-label">Mevcut Bakiye</div>
+                <div class="card-mini-balance" id="mini-balance">₺0.00</div>
+              </div>
+              <div>
+                <div class="card-mini-label">Abonman Bakiye</div>
+                <div class="card-mini-balance" id="mini-abonman" style="color:var(--amber);">0 Knt.</div>
+              </div>
+            </div>
+            <div class="card-mini-right">
+              <button class="btn-load-mini" onclick="event.stopPropagation(); quickLoad()">+ Yükle</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Favorite Routes -->
+      <section class="section" id="fav-section" style="display:none">
+        <div class="section-header">
+          <span class="section-label">⭐ Favori Güzergahlar</span>
+        </div>
+        <div id="fav-list"></div>
+      </section>
+
+      <!-- Nearby Stops -->
+      <section class="section" id="nearby-section" style="display:none">
+        <div class="section-header">
+          <span class="section-label">📍 Yakınımdaki Duraklar</span>
+          <button class="btn-text" onclick="initNearbyStops()">🔄 Yenile</button>
+        </div>
+        <div id="nearby-list"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── PAGE: GÜZERGAHLAR ── -->
+  <div id="page-routes" class="page">
+    <div class="page-scroll">
+      <div class="routes-header">
+        <div class="search-bar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="route-search" placeholder="Hat veya durak ara..." oninput="filterRoutes(this.value)" />
+        </div>
+        <div class="filter-chips" id="filter-chips"></div>
+      </div>
+      <div class="routes-list" id="routes-list"></div>
+    </div>
+  </div>
+
+  <!-- ── PAGE: GÜZERGAH DETAY ── -->
+  <div id="page-route-detail" class="page">
+    <div class="page-scroll">
+      <div class="route-detail-hero" id="route-detail-hero"></div>
+      <div class="detail-tabs">
+        <button class="detail-tab active" id="tab-stops"    onclick="switchDetailTab('stops')">🚏 Duraklar</button>
+        <button class="detail-tab"        id="tab-schedule" onclick="switchDetailTab('schedule')">📅 Sefer</button>
+      </div>
+      <div id="detail-content-stops">
+        <div class="route-stops" id="route-stops"></div>
+      </div>
+      <div id="detail-content-schedule" style="display:none">
+        <div class="schedule-section" id="schedule-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PAGE: PLANLAYICI ── -->
+  <div id="page-planner" class="page">
+    <div class="page-scroll">
+      <div class="hero">
+        <div class="hero-greeting">Nereden Nereye? 🗺</div>
+        <h2 class="hero-title">Güzergah Planla</h2>
+      </div>
+      <div class="planner-body">
+        <div class="planner-field-card">
+          <div class="planner-label">📍 Nereden</div>
+          <input type="text" class="planner-select" id="planner-from" list="planner-from-list" placeholder="Durak adı yazın veya seçin..." style="outline: none;">
+          <datalist id="planner-from-list"></datalist>
+        </div>
+        <div class="planner-swap">
+          <button class="btn-swap" onclick="swapPlannerStops()">⇅</button>
+        </div>
+        <div class="planner-field-card">
+          <div class="planner-label">🏁 Nereye</div>
+          <input type="text" class="planner-select" id="planner-to" list="planner-to-list" placeholder="Durak adı yazın veya seçin..." style="outline: none;">
+          <datalist id="planner-to-list"></datalist>
+        </div>
+        <button class="btn-primary" onclick="planRoute()">🔍 Rota Bul</button>
+        <div id="planner-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PAGE: HARİTA ── -->
+  <div id="page-map" class="page">
+    <div class="map-container-wrap" style="position:relative; height:340px; flex-shrink:0; border-bottom:1px solid var(--border); overflow:hidden;">
+      <div id="map-element" style="width:100%; height:100%; background:var(--bg2); position:relative;"></div>
+      <div class="map-legend" style="z-index:1000; position:absolute; bottom:12px; left:12px; background:rgba(8,14,26,0.85); backdrop-filter:blur(8px); border:1px solid var(--border); border-radius:10px; padding:10px 14px; display:flex; gap:12px; pointer-events:none;">
+        <div class="legend-item" style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text2);"><span class="dot green" style="width:8px; height:8px; border-radius:50%; background:var(--teal); display:inline-block;"></span> Akıcı</div>
+        <div class="legend-item" style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text2);"><span class="dot yellow" style="width:8px; height:8px; border-radius:50%; background:var(--amber); display:inline-block;"></span> Yoğun</div>
+        <div class="legend-item" style="display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text2);"><span class="dot red" style="width:8px; height:8px; border-radius:50%; background:var(--red); display:inline-block;"></span> Tıkalı</div>
+      </div>
+    </div>
+    <div class="page-scroll" style="padding: 12px 16px;">
+      <div style="position: relative; margin-bottom: 12px;">
+        <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 14px; opacity: 0.6;">🔍</span>
+        <input type="text" id="map-search-route" placeholder="Hat ara (örn. 530, 10)..." oninput="filterMapRouteList(this.value)"
+               style="width: 100%; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px 10px 36px; color: var(--text); font-family: var(--font); font-size: 13px; outline: none; transition: 0.2s; box-sizing: border-box;">
+      </div>
+      <div class="map-route-list" id="map-route-list"></div>
+    </div>
+  </div>
+
+  <!-- ── PAGE: KART ── -->
+  <div id="page-card" class="page">
+    <div class="page-scroll">
+      <div class="card-switcher-container" style="padding: 16px 20px 0; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size: 13px; font-weight:700; color:var(--text2);">Kartlarım</span>
+          <button class="btn-text" onclick="openAddCardModal()" style="color:var(--teal); font-weight:700; padding:0;">+ Yeni Kart Ekle</button>
+        </div>
+        <div id="card-list-horizontal" style="display:flex; gap:10px; overflow-x:auto; padding:5px 0;">
+          <!-- Kartlar JavaScript ile buraya eklenecek -->
+        </div>
+      </div>
+      <div class="card-3d-wrap">
+        <div class="card-3d" id="card-3d">
+          <div class="card-face card-front">
+            <div class="card-top-row">
+              <span class="card-brand">🚌 OteBis</span>
+              <span class="card-chip">◆</span>
+            </div>
+            <div class="card-number" id="card-number">•••• •••• •••• 4291</div>
+            <div class="card-bottom-row" style="display:flex; justify-content:space-between; align-items:flex-end;">
+              <div>
+                <div class="card-field-label">Kart Sahibi</div>
+                <div class="card-field-val" id="card-name" style="font-size:12px;">KULLANICI ADI</div>
+              </div>
+              <div style="display:flex; gap:16px; text-align:right;">
+                <div>
+                  <div class="card-field-label">Bakiye</div>
+                  <div class="card-field-val balance-big" id="card-balance-display" style="font-size:20px;">₺0.00</div>
+                </div>
+                <div>
+                  <div class="card-field-label">Abonman</div>
+                  <div class="card-field-val balance-big" id="card-abonman-display" style="font-size:20px; color:var(--amber);">0 Knt.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- QR and NFC Quick Actions -->
+      <div class="card-quick-actions" style="display:flex; gap:12px; padding:0 20px 15px;">
+        <button class="action-btn" onclick="openQrModal()" style="flex:1; padding:12px; border-radius:12px; background:var(--surface); border:1px solid var(--border); color:var(--text); font-family:var(--font); font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition: .2s;">🎫 QR Geçişi</button>
+        <button class="action-btn" onclick="openNfcModal()" style="flex:1; padding:12px; border-radius:12px; background:var(--surface); border:1px solid var(--border); color:var(--text); font-family:var(--font); font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition: .2s;">📳 Temassız NFC</button>
+      </div>
+
+      <!-- Auto Topup Settings -->
+      <section class="section" id="auto-topup-section" style="margin-bottom: 0;">
+        <div class="section-header">
+          <span class="section-label">🔄 Otomatik Bakiye Yükleme</span>
+        </div>
+        <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-size: 13px; font-weight: 700; color: var(--text);">Otomatik Yükleme Talimatı</div>
+              <div style="font-size: 11px; color: var(--text3); margin-top: 2px;">Bakiye limitin altına inince otomatik yükle</div>
+            </div>
+            <button class="toggle-switch" id="auto-topup-toggle" onclick="toggleAutoTopupEnabled()" style="margin: 0;"></button>
+          </div>
+          <div id="auto-topup-settings-panel" style="display: flex; gap: 12px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; transition: .2s;">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+              <label style="font-size: 10px; font-weight: 800; color: var(--text3); text-transform: uppercase;">Bakiye Limiti</label>
+              <div style="position: relative; display: flex; align-items: center;">
+                <span style="position: absolute; left: 10px; font-size: 13px; font-weight: 600; color: var(--text2); pointer-events: none;">₺</span>
+                <input type="number" id="auto-topup-limit-input" value="15" onchange="updateAutoTopupSettings()" style="width: 100%; padding: 8px 8px 8px 22px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; font-weight: 700; outline: none; transition: .2s;"/>
+              </div>
+            </div>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+              <label style="font-size: 10px; font-weight: 800; color: var(--text3); text-transform: uppercase;">Yükleme Tutarı</label>
+              <div style="position: relative; display: flex; align-items: center;">
+                <span style="position: absolute; left: 10px; font-size: 13px; font-weight: 600; color: var(--text2); pointer-events: none;">₺</span>
+                <input type="number" id="auto-topup-amount-input" value="50" onchange="updateAutoTopupSettings()" style="width: 100%; padding: 8px 8px 8px 22px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; font-weight: 700; outline: none; transition: .2s;"/>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Transactions -->
+      <section class="section">
+        <div class="section-header">
+          <span class="section-label">İşlem Geçmişi</span>
+        </div>
+        <div id="tx-list"></div>
+      </section>
+
+      <!-- Load Money -->
+      <section class="section">
+        <div class="section-header">
+          <span class="section-label">Para Yükle</span>
+        </div>
+        <div class="load-grid">
+          <button class="load-btn" onclick="addBalance(10)">₺10</button>
+          <button class="load-btn" onclick="addBalance(20)">₺20</button>
+          <button class="load-btn" onclick="addBalance(50)">₺50</button>
+          <button class="load-btn" onclick="addBalance(100)">₺100</button>
+          <button class="load-btn" onclick="addBalance(150)">₺150</button>
+          <button class="load-btn load-btn-custom" onclick="openCustomLoad()">Özel Tutar</button>
+        </div>
+        <div class="payment-methods">
+          <div class="payment-label">Ödeme Yöntemi</div>
+          <div class="payment-cards">
+            <label class="payment-card active" id="pm-credit">
+              <input type="radio" name="pm" value="credit" checked/>
+              <span>💳 Kredi Kartı</span>
+            </label>
+            <label class="payment-card" id="pm-mobile">
+              <input type="radio" name="pm" value="mobile"/>
+              <span>📱 Mobil Ödeme</span>
+            </label>
+            <label class="payment-card" id="pm-bank">
+              <input type="radio" name="pm" value="bank"/>
+              <span>🏦 EFT/Havale</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Load Abonman -->
+      <section class="section" style="padding-bottom: 24px;">
+        <div class="section-header">
+          <span class="section-label">Abonman (Kontör) Yükle</span>
+        </div>
+        <div class="load-grid" style="grid-template-columns: 1fr; gap: 8px;">
+          <button class="load-btn" onclick="addAbonman(1200, 300)" style="display:flex; justify-content:space-between; align-items:center; padding:14px 20px; font-size:14px; font-weight:700;">
+            <span>🎫 1200 Kontör (Abonman)</span>
+            <span style="color:var(--teal);">₺300</span>
+          </button>
+          <button class="load-btn" onclick="addAbonman(2400, 600)" style="display:flex; justify-content:space-between; align-items:center; padding:14px 20px; font-size:14px; font-weight:700;">
+            <span>🎫 2400 Kontör (Abonman)</span>
+            <span style="color:var(--teal);">₺600</span>
+          </button>
+          <button class="load-btn" onclick="addAbonman(4800, 1200)" style="display:flex; justify-content:space-between; align-items:center; padding:14px 20px; font-size:14px; font-weight:700;">
+            <span>🎫 4800 Kontör (Abonman)</span>
+            <span style="color:var(--teal);">₺1200</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ── PAGE: AKTİF YOLCULUK (SEYAHAT MODU) ── -->
+  <div id="page-active-trip" class="page">
+    <div class="page-scroll">
+      <div class="hero">
+        <div class="hero-greeting" id="trip-status-label">Yolculuk Başladı ⚡</div>
+        <h2 class="hero-title" id="trip-route-title">Tuzla - Cevizlibağ</h2>
+      </div>
+      
+      <div style="padding: 0 16px 20px; display: flex; flex-direction: column; gap: 16px;">
+        <!-- Stats widget: Speed & Comfort -->
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+          <div class="stat-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px;">
+            <div style="font-size: 32px; font-weight: 900; color: var(--teal); font-family: monospace;" id="trip-speed">0</div>
+            <div style="font-size: 10px; color: var(--text3); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Hız (km/s)</div>
+          </div>
+          <div class="stat-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px;">
+            <div style="font-size: 20px;" id="trip-comfort">❄️ 👥</div>
+            <div style="font-size: 10px; color: var(--text3); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; margin-top: 6px;">Konfor / Doluluk</div>
+          </div>
+        </div>
+
+        <!-- Live progress visualization -->
+        <div class="planner-result-card" style="text-align: left; padding: 20px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text2); font-weight: 700; letter-spacing: 0.5px;">Seyahat Durumu</div>
+            <div style="font-size: 12px; font-weight: 800; color: var(--teal);" id="trip-eta">Hesaplanıyor...</div>
+          </div>
+          
+          <div style="position: relative; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; width: 100%; margin: 20px 0;">
+            <div id="trip-progress-bar" style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(90deg, var(--teal), var(--indigo)); border-radius: 99px; transition: width 0.8s ease;"></div>
+            <div id="trip-progress-bus" style="position: absolute; left: 0%; top: -14px; transform: translateX(-50%); font-size: 20px; transition: left 0.8s ease;">🚌</div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; font-size: 13px; gap: 12px;">
+            <div style="flex: 1;">
+              <div style="color: var(--text3); font-size: 9px; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Bindiğiniz Durak</div>
+              <div id="trip-start-stop" style="font-weight: 700; margin-top: 3px; font-size: 13px; line-height: 1.2;">Durak A</div>
+            </div>
+            <div style="flex: 1; text-align: right;">
+              <div style="color: var(--text3); font-size: 9px; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Sonraki Durak</div>
+              <div id="trip-next-stop" style="font-weight: 700; margin-top: 3px; color: var(--amber); font-size: 13px; line-height: 1.2;">Durak B</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stop List in Journey -->
+        <section class="section" style="padding: 0;">
+          <div class="section-header" style="margin-bottom: 10px;">
+            <span class="section-label">Yolculuk Rotası</span>
+          </div>
+          <div id="trip-remaining-stops" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Will be dynamically filled by app.js -->
+          </div>
+        </section>
+
+        <!-- Button to abort / get off -->
+        <button class="btn-primary" onclick="abortActiveTrip()" style="background: var(--red); box-shadow: none; margin-top: 10px;">🚪 Otobüsten İn (Yolculuğu Bitir)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM NAV ── -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="nav-btn active" id="nav-home" onclick="navTo('page-dashboard','nav-home')">
+      <div class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      </div>
+      <span>Ana Sayfa</span>
+    </button>
+    <button class="nav-btn" id="nav-routes" onclick="navTo('page-routes','nav-routes')">
+      <div class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      </div>
+      <span>Güzergahlar</span>
+    </button>
+    <button class="nav-btn" id="nav-planner" onclick="navTo('page-planner','nav-planner')">
+      <div class="nav-icon nav-icon-main">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+      <span>Planla</span>
+    </button>
+    <button class="nav-btn" id="nav-map" onclick="navTo('page-map','nav-map')">
+      <div class="nav-icon nav-icon-main">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      </div>
+      <span>Harita</span>
+    </button>
+    <button class="nav-btn" id="nav-card" onclick="navTo('page-card','nav-card')">
+      <div class="nav-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+      </div>
+      <span>Kartım</span>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<!-- ─── MODAL: QR GEÇİŞ ── -->
+<div class="modal-overlay" id="modal-qr" onclick="closeQrModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>🎫 Dijital Kart QR Geçişi</h3>
+      <button class="modal-close" onclick="closeQrModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:16px;">
+      <div class="qr-container" style="background:#fff; padding:16px; border-radius:16px; position:relative; overflow:hidden; display:flex; justify-content:center; align-items:center; width:180px; height:180px; box-shadow:0 0 20px var(--teal-glow);">
+        <svg width="150" height="150" viewBox="0 0 100 100" style="fill:#0F1829;">
+          <rect x="0" y="0" width="30" height="30" style="fill:none; stroke:#0F1829; stroke-width:6;"/>
+          <rect x="8" y="8" width="14" height="14" style="fill:#0F1829;"/>
+          <rect x="70" y="0" width="30" height="30" style="fill:none; stroke:#0F1829; stroke-width:6;"/>
+          <rect x="78" y="8" width="14" height="14" style="fill:#0F1829;"/>
+          <rect x="0" y="70" width="30" height="30" style="fill:none; stroke:#0F1829; stroke-width:6;"/>
+          <rect x="8" y="78" width="14" height="14" style="fill:#0F1829;"/>
+          <rect x="35" y="5" width="6" height="6" />
+          <rect x="45" y="10" width="6" height="6" />
+          <rect x="55" y="15" width="6" height="6" />
+          <rect x="35" y="25" width="6" height="6" />
+          <rect x="45" y="20" width="6" height="6" />
+          <rect x="55" y="25" width="6" height="6" />
+          <rect x="5" y="35" width="6" height="6" />
+          <rect x="15" y="45" width="6" height="6" />
+          <rect x="25" y="55" width="6" height="6" />
+          <rect x="5" y="55" width="6" height="6" />
+          <rect x="75" y="35" width="6" height="6" />
+          <rect x="85" y="45" width="6" height="6" />
+          <rect x="95" y="55" width="6" height="6" />
+          <rect x="75" y="55" width="6" height="6" />
+          <rect x="35" y="75" width="6" height="6" />
+          <rect x="45" y="85" width="6" height="6" />
+          <rect x="55" y="95" width="6" height="6" />
+          <rect x="35" y="95" width="6" height="6" />
+          <rect x="40" y="40" width="20" height="20" rx="4" style="fill:var(--teal);"/>
+          <text x="50" y="55" font-size="12" font-weight="900" text-anchor="middle" fill="#000">🚌</text>
+        </svg>
+        <div class="qr-scanner-line" style="position:absolute; left:0; right:0; height:3px; background:var(--teal); box-shadow:0 0 10px var(--teal); animation:qrScan 2s linear infinite;"></div>
+      </div>
+      <div id="qr-timer" style="font-size:13px; font-weight:700; color:var(--text2);">Geçerlilik süresi: 45 sn</div>
+      <button class="btn-primary" onclick="simulateTurnstile()" style="background:linear-gradient(135deg, var(--teal), #00A882);">🔊 Turnikeden Geç (Okut)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: NFC OKUMA ── -->
+<div class="modal-overlay" id="modal-nfc" onclick="closeNfcModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>📳 Temassız NFC Kart Tanımlama</h3>
+      <button class="modal-close" onclick="closeNfcModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:20px; padding:30px 20px;">
+      <div class="nfc-animation" style="position:relative; width:150px; height:150px; display:flex; justify-content:center; align-items:center; overflow:hidden; border-radius: 50%; background: rgba(255,255,255,0.02); border: 1px solid var(--border);">
+        <div class="nfc-wave" style="position:absolute; width:100px; height:100px; border-radius:50%; border:2px solid var(--teal); opacity:0; animation:nfcWave 2s linear infinite;"></div>
+        <div class="nfc-wave" style="position:absolute; width:100px; height:100px; border-radius:50%; border:2px solid var(--teal); opacity:0; animation:nfcWave 2s linear infinite 1s;"></div>
+        <div style="font-size:60px; z-index:1; animation:nfcPhoneFloat 2s ease-in-out infinite alternate;">📱</div>
+        <div style="position:absolute; font-size:40px; top:80px; right:20px; z-index:2; transform:rotate(-15deg); animation:nfcCardFloat 2s ease-in-out infinite alternate-reverse;">💳</div>
+      </div>
+      <p style="font-size:13px; color:var(--text2); line-height:1.5; max-width:280px;">Telefonunuzun arkasını otobüs kartına yaklaştırın veya simüle etmek için aşağıdaki butona basın.</p>
+      <button class="btn-primary" onclick="simulateNfcTap()" style="background:linear-gradient(135deg, var(--teal), #00A882);">💳 Kartı Yaklaştır (Simüle Et)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: YOLCULUK DEĞERLENDİRME ── -->
+<div class="modal-overlay" id="modal-feedback" onclick="closeFeedbackModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>⭐ Yolculuk Nasıl Geçti?</h3>
+      <button class="modal-close" onclick="closeFeedbackModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:20px;">
+      <div style="font-size:14px; color:var(--text2);">Yolculuğunuzu değerlendirerek hizmet kalitesini artırmamıza yardımcı olun.</div>
+      
+      <!-- Stars rating -->
+      <div class="stars-rating" style="display:flex; gap:10px; font-size:32px;">
+        <span class="star" onclick="rateTrip(1)" style="cursor:pointer; color:var(--text3); transition: .2s;">★</span>
+        <span class="star" onclick="rateTrip(2)" style="cursor:pointer; color:var(--text3); transition: .2s;">★</span>
+        <span class="star" onclick="rateTrip(3)" style="cursor:pointer; color:var(--text3); transition: .2s;">★</span>
+        <span class="star" onclick="rateTrip(4)" style="cursor:pointer; color:var(--text3); transition: .2s;">★</span>
+        <span class="star" onclick="rateTrip(5)" style="cursor:pointer; color:var(--text3); transition: .2s;">★</span>
+      </div>
+
+      <!-- Feedback Tags -->
+      <div class="feedback-tags" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; width:100%;">
+        <button class="tag-btn" onclick="toggleFeedbackTag(this)" style="padding:10px; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); font-family:var(--font); font-size:12px; font-weight:600; cursor:pointer; outline:none; transition:.2s;">❄️ Klima Yeterliydi</button>
+        <button class="tag-btn" onclick="toggleFeedbackTag(this)" style="padding:10px; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); font-family:var(--font); font-size:12px; font-weight:600; cursor:pointer; outline:none; transition:.2s;">✨ Otobüs Temizdi</button>
+        <button class="tag-btn" onclick="toggleFeedbackTag(this)" style="padding:10px; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); font-family:var(--font); font-size:12px; font-weight:600; cursor:pointer; outline:none; transition:.2s;">⏱️ Zamanındaydı</button>
+        <button class="tag-btn" onclick="toggleFeedbackTag(this)" style="padding:10px; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); font-family:var(--font); font-size:12px; font-weight:600; cursor:pointer; outline:none; transition:.2s;">👥 Çok Kalabalıktı</button>
+      </div>
+
+      <button class="btn-primary" onclick="submitFeedback()" style="background:linear-gradient(135deg, var(--teal), #00A882);">Geri Bildirimi Gönder</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: ZAMAN SİMÜLATÖRÜ ── -->
+<div class="modal-overlay" id="modal-time-sim" onclick="closeTimeSimModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>🕒 Zaman Simülatörü</h3>
+      <button class="modal-close" onclick="closeTimeSimModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+      <div style="font-size:13px; color:var(--text2); text-align:center;">Ulaşım hatlarını günün farklı saatlerinde test etmek için bir zaman seçin:</div>
+      
+      <!-- Time Sliders/Inputs -->
+      <div style="display:flex; gap:16px; justify-content:center; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px;">
+        <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+          <span style="font-size:10px; font-weight:800; color:var(--text3); text-transform:uppercase;">Saat</span>
+          <select id="sim-hour" style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--text); font-family:var(--font); font-size:18px; font-weight:700; cursor:pointer;">
+            <option value="0">00</option><option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option><option value="5">05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option><option value="9">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option>
+          </select>
+        </div>
+        <div style="font-size:24px; font-weight:800; color:var(--text3); padding-top:10px;">:</div>
+        <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+          <span style="font-size:10px; font-weight:800; color:var(--text3); text-transform:uppercase;">Dakika</span>
+          <select id="sim-min" style="background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--text); font-family:var(--font); font-size:18px; font-weight:700; cursor:pointer;">
+            <option value="0">00</option><option value="5">05</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="25">25</option><option value="30">30</option><option value="35">35</option><option value="40">40</option><option value="45">45</option><option value="50">50</option><option value="55">55</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Quick Presets -->
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <span style="font-size:11px; font-weight:700; color:var(--text3); text-transform:uppercase; letter-spacing:0.5px;">Hızlı Saat Seçimleri</span>
+        <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
+          <button class="tag-btn" onclick="setSimPreset(8,0)" style="padding:10px; font-size:12px; font-weight:600; text-align:left; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); cursor:pointer;">🌅 Sabah Yoğunluğu (08:00)</button>
+          <button class="tag-btn" onclick="setSimPreset(12,0)" style="padding:10px; font-size:12px; font-weight:600; text-align:left; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); cursor:pointer;">☀️ Gün Ortası (12:00)</button>
+          <button class="tag-btn" onclick="setSimPreset(18,0)" style="padding:10px; font-size:12px; font-weight:600; text-align:left; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); cursor:pointer;">🌇 Akşam Yoğunluğu (18:00)</button>
+          <button class="tag-btn" onclick="setSimPreset(2,0)" style="padding:10px; font-size:12px; font-weight:600; text-align:left; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text2); cursor:pointer;">🌙 Gece Seferleri (02:00)</button>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="useSystemTime()" style="background:var(--surface2); border:1px solid var(--border); color:var(--text); box-shadow:none;">💻 Sistem Saatini Kullan</button>
+      <button class="btn-primary" onclick="applySimTime()" style="background:linear-gradient(135deg, var(--teal), #00A882);">Zamanı Uygula</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: ÖZEL TUTAR ── -->
+<div class="modal-overlay" id="modal-custom" onclick="closeCustomLoad()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>Özel Tutar Yükle</h3>
+      <button class="modal-close" onclick="closeCustomLoad()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="input-group">
+        <span class="input-prefix">₺</span>
+        <input type="number" id="custom-amount" placeholder="0.00" min="1" max="1000" />
+      </div>
+      <button class="btn-primary" onclick="loadCustomAmount()">Yükle</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: KART EKLE ── -->
+<div class="modal-overlay" id="modal-add-card" onclick="closeAddCardModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>➕ Yeni Kart Ekle</h3>
+      <button class="modal-close" onclick="closeAddCardModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:11px; font-weight:800; color:var(--text3); text-transform:uppercase;">Kart Etiketi</label>
+        <input type="text" id="add-card-label" placeholder="Örn: Okul Kartım, Yedek Kart" style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; color:var(--text); font-family:var(--font); font-size:14px; outline:none;" />
+      </div>
+      
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:11px; font-weight:800; color:var(--text3); text-transform:uppercase;">Kart Sahibi Adı</label>
+        <input type="text" id="add-card-holder" placeholder="Ad Soyad" style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; color:var(--text); font-family:var(--font); font-size:14px; outline:none;" />
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:11px; font-weight:800; color:var(--text3); text-transform:uppercase;">Kart Numarası</label>
+        <input type="text" id="add-card-number" placeholder="Örn: 4355 8821 9012 4291" style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; color:var(--text); font-family:var(--font); font-size:14px; outline:none;" />
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-size:11px; font-weight:800; color:var(--text3); text-transform:uppercase;">Kart Tipi</label>
+          <select id="add-card-type" style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; color:var(--text); font-family:var(--font); font-size:14px; outline:none; cursor:pointer;">
+            <option value="tam">Tam Kart</option>
+            <option value="ogrenci">Öğrenci Kartı</option>
+            <option value="sosyal">Sosyal / İndirimli</option>
+            <option value="ogretmen">Öğretmen Kartı</option>
+          </select>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-size:11px; font-weight:800; color:var(--text3); text-transform:uppercase;">Şehir</label>
+          <select id="add-card-city" style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; color:var(--text); font-family:var(--font); font-size:14px; outline:none; cursor:pointer;">
+            <option value="istanbul">İstanbul</option>
+            <option value="kocaeli">Kocaeli</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="submitAddCard()" style="background:linear-gradient(135deg, var(--teal), #00A882); margin-top:8px;">Kartı Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: ALARM ALERTI ── -->
+<div class="modal-overlay" id="modal-alarm-alert" onclick="closeAlarmAlertModal()" style="z-index: 9999;">
+  <div class="modal" onclick="event.stopPropagation()" style="border-color: var(--amber); box-shadow: 0 0 30px rgba(255, 179, 71, 0.4);">
+    <div class="modal-header" style="border-bottom: 1px solid rgba(255, 179, 71, 0.2);">
+      <h3 style="color:var(--amber); display:flex; align-items:center; gap:8px;">🔔 Durağa Yaklaştınız!</h3>
+      <button class="modal-close" onclick="closeAlarmAlertModal()">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:20px; padding:30px 20px;">
+      <div class="alarm-bell-icon" style="font-size:72px; animation: bellShake 1.2s ease-in-out infinite;">🔔</div>
+      <div>
+        <div id="alarm-alert-type" style="font-size:18px; font-weight:800; color:var(--text);">Sıradaki Durak!</div>
+        <div id="alarm-alert-stop" style="font-size:24px; font-weight:900; color:var(--teal); margin-top:8px;">Halkevi Durağı</div>
+      </div>
+      <p style="font-size:13px; color:var(--text2); max-width:280px;">Lütfen iniş hazırlığı yapın ve otobüs durduğunda kartınızı unutmayın.</p>
+      <button class="btn-primary" onclick="closeAlarmAlertModal()" style="background:linear-gradient(135deg, var(--amber), #D97706); color:#000;">Kapat / Alarmı Sustur</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MODAL: BİLDİRİMLER ── -->
+<div class="modal-overlay" id="modal-notif" onclick="closeNotif()">
+  <div class="modal modal-notif" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>🔔 Bildirimler</h3>
+      <button class="modal-close" onclick="closeNotif()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="push-notif-row">
+        <div>
+          <div class="push-notif-title">🔔 Anlık Bildirimler</div>
+          <div class="push-notif-sub">Otobüs yaklaşınca haber al</div>
+        </div>
+        <button class="toggle-switch" id="push-toggle" onclick="togglePushNotif()"></button>
+      </div>
+      <div id="notif-items"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOAST ── -->
+<div class="toast" id="toast"></div>
+
+<script src="kocaeli_routes_data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
